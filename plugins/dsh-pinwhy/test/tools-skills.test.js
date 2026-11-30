@@ -124,6 +124,9 @@ test('search and batch tools execute correctly with arguments and stdin serializ
 
   // Invalid batch
   await assert.rejects(specs.get('pinwhy_batch').execute({ operations: [] }, execution(project)), /non-empty/);
+  await assert.rejects(specs.get('pinwhy_batch').execute({
+    operations: [{ op: 'node', type: 'fact', title: 'Spoofed', agent: 'human' }],
+  }, execution(project)), /agent identity/);
 });
 
 test('Skill provider reads upstream metadata and complete resource tree without writing files', async (t) => {

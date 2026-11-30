@@ -109,13 +109,13 @@ if (fs.existsSync(CHROME)) {
 
 for (const p of SITE_ROUTES) {
   let html = template
-    .replace(/<html lang="[^"]*">/, `<html lang="${p.htmlLang}">`)
-    .replace(/<title>[\s\S]*?<\/title>/, `<title>${esc(p.title)}</title>`)
-    .replace(/<meta name="description" content="[^"]*"\s*\/?>/, `<meta name="description" content="${esc(p.desc)}" />`)
-    .replace(/<!--\s*seo-head-start\s*-->[\s\S]*?<!--\s*seo-head-end\s*-->/, head(p));
+    .replace(/<html lang="[^"]*">/, () => `<html lang="${p.htmlLang}">`)
+    .replace(/<title>[\s\S]*?<\/title>/, () => `<title>${esc(p.title)}</title>`)
+    .replace(/<meta name="description" content="[^"]*"\s*\/?>/, () => `<meta name="description" content="${esc(p.desc)}" />`)
+    .replace(/<!--\s*seo-head-start\s*-->[\s\S]*?<!--\s*seo-head-end\s*-->/, () => head(p));
   const body = bodies.get(p.key);
   if (body) {
-    html = html.replace('<div id="root"></div>', `<div id="root">${body}</div>`);
+    html = html.replace('<div id="root"></div>', () => `<div id="root">${body}</div>`);
   }
   const out = path.join(DIST, p.path, 'index.html');
   fs.mkdirSync(path.dirname(out), { recursive: true });

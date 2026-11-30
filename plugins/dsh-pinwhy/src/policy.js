@@ -15,6 +15,12 @@ async function resolved(file) {
     catch (error) {
       const parent = path.dirname(current);
       if (error.code !== 'ENOENT' || parent === current) throw error;
+      try {
+        await fs.lstat(current);
+        throw new PinwhyError('WRITE_POLICY', 'A pinwhy write target has a dangling symlink ancestor.');
+      } catch (lstatError) {
+        if (lstatError.code !== 'ENOENT') throw lstatError;
+      }
       rest.unshift(path.basename(current));
       current = parent;
     }

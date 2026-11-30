@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "predev": "node scripts/make-demo.mjs",
-    "dev": "vite --host --port 5180",
+    "dev": "vite --host 127.0.0.1 --port 5180",
     "prebuild": "node scripts/make-demo.mjs",
     "build": "vite build && node scripts/prerender.mjs",
     "build:client": "node scripts/make-demo.mjs && vite build",

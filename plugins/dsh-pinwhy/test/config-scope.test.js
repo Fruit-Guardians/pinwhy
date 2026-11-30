@@ -80,3 +80,19 @@ test('auto-discovery requires explicit opt-in before finding an initialized ance
   // When autoDiscover is disabled
   await assert.rejects(selectScope(normalizeConfig({ autoDiscover: false }), execution(project)), { code: 'NOT_ENABLED' });
 });
+
+test('symlinked .pinwhy or events.jsonl escaping boardRoot is rejected in both configured and autoDiscover modes', async (t) => {
+  const root = await temporary(t);
+  const victim = await board(root, 'victim');
+  const attacker = path.join(root, 'attacker');
+  const attacker2 = path.join(root, 'attacker2');
+  await fs.mkdir(attacker);
+  await fs.mkdir(path.join(attacker2, '.pinwhy'), { recursive: true });
+  await fs.symlink(path.join(victim, '.pinwhy'), path.join(attacker, '.pinwhy'));
+  await fs.symlink(path.join(victim, '.pinwhy', 'events.jsonl'), path.join(attacker2, '.pinwhy', 'events.jsonl'));
+
+  await assert.rejects(selectScope(normalizeConfig({ projects: [{ workspace: attacker }] }), execution(attacker)), { code: 'BOARD_NOT_INITIALIZED' });
+  await assert.rejects(selectScope(normalizeConfig({ projects: [{ workspace: attacker2 }] }), execution(attacker2)), { code: 'BOARD_NOT_INITIALIZED' });
+  await assert.rejects(selectScope(normalizeConfig({ autoDiscover: true }), execution(attacker)), { code: 'NOT_ENABLED' });
+  await assert.rejects(selectScope(normalizeConfig({ autoDiscover: true }), execution(attacker2)), { code: 'NOT_ENABLED' });
+});

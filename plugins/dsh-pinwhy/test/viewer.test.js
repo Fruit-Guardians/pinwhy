@@ -128,7 +128,12 @@ test('Web viewer proxy requires Host authentication, remains read-only and honor
   const headers = { cookie: 'fixture-owner' };
   const response = await fetch(endpoint('api/graph'), { headers });
   assert.equal(response.status, 200);
+  assert.equal(response.headers.get('x-frame-options'), 'SAMEORIGIN');
+  assert.equal(response.headers.get('x-content-type-options'), 'nosniff');
+  assert.equal(response.headers.get('referrer-policy'), 'no-referrer');
+  assert.equal(response.headers.get('content-security-policy'), "frame-ancestors 'self'");
   assert.notEqual((await response.json()).meta.writable, true);
+  assert.equal((await fetch(`http://127.0.0.1:${server.address().port}//evil.invalid/`, { headers })).status, 400);
   const ultra = await fetch(endpoint('api/ultra'), { headers });
   assert.equal(ultra.status, 200);
   assert.equal((await ultra.json()).schema, 'pinwhy.ultra.v1');

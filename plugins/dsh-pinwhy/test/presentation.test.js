@@ -165,7 +165,7 @@ test('viewer addresses stay inside the Host viewer mount or an absolute loopback
   for (const url of ['/pinwhy-viewer/abc123/', 'http://127.0.0.1:4310/pinwhy-viewer/abc123/', 'https://localhost:4310/pinwhy-viewer/abc123/', 'http://[::1]:4310/pinwhy-viewer/abc123/']) {
     assert.equal(viewerUrl(url), url);
   }
-  for (const url of ['', '/pinwhy-viewer/', '/pinwhy-viewer/../secret/', '//evil.example/pinwhy-viewer/x/', 'https://evil.example/pinwhy-viewer/x/', 'javascript:alert(1)', 'data:text/html,x', '/other/token/', 42, null]) {
+  for (const url of ['', '/pinwhy-viewer/', '/pinwhy-viewer/../secret/', '/pinwhy-viewer/%2e%2e/api/secret', '//evil.example/pinwhy-viewer/x/', 'https://evil.example/pinwhy-viewer/x/', 'javascript:alert(1)', 'data:text/html,x', '/other/token/', 42, null]) {
     assert.equal(viewerUrl(url), null);
   }
   assert.deepEqual(JSON.parse(JSON.stringify(viewerValue({ url: '/pinwhy-viewer/abc123/', boardRoot: '/project', agentId: 'dsh:one', viewerId: 'viewer-1' }))),

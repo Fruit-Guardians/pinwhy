@@ -445,9 +445,12 @@ window.__ModuleLoader__.load({ id: 'dsh-pinwhy', factory(require) {
     if (typeof url !== 'string' || url === '' || url.length > 4096 || /[\u0000-\u0020\\]/.test(url)) return null;
     if (url.startsWith('/')) {
       if (url.startsWith('//')) return null;
-      const path = url.split(/[?#]/, 1)[0];
-      if (/(^|\/)\.\.?(\/|$)/.test(path)) return null;
-      return path.startsWith(viewerPrefix) && path.length > viewerPrefix.length ? url : null;
+      const rawPath = url.split(/[?#]/, 1)[0];
+      if (/(^|\/)\.\.?(\/|$)/.test(rawPath)) return null;
+      let parsed;
+      try { parsed = new URL(url, 'http://host.invalid'); } catch { return null; }
+      if (parsed.origin !== 'http://host.invalid' || parsed.pathname !== rawPath) return null;
+      return parsed.pathname.startsWith(viewerPrefix) && parsed.pathname.length > viewerPrefix.length ? url : null;
     }
     let parsed;
     try { parsed = new URL(url); } catch { return null; }
@@ -485,8 +488,10 @@ window.__ModuleLoader__.load({ id: 'dsh-pinwhy', factory(require) {
 
   function frameOrigin(frame) {
     if (!frame?.src) return null;
-    try { return new URL(frame.src, typeof window !== 'undefined' && window.location ? window.location.href : undefined).origin; }
-    catch { return null; }
+    try {
+      const origin = new URL(frame.src, typeof window !== 'undefined' && window.location ? window.location.href : undefined).origin;
+      return origin && origin !== 'null' ? origin : null;
+    } catch { return null; }
   }
 
   function useViewerSession({ sessionId, attempt, boardRoot, openViewer, retainSession }) {

@@ -13,13 +13,26 @@ async function directory(value) {
   return real;
 }
 
+async function hasContainedBoard(boardRoot) {
+  const realBoard = await directory(boardRoot);
+  const pinwhyDir = path.join(realBoard, '.pinwhy');
+  const dirLstat = await fs.lstat(pinwhyDir);
+  if (dirLstat.isSymbolicLink() || !dirLstat.isDirectory()) throw new Error('.pinwhy is not a real directory');
+  const realPinwhy = await fs.realpath(pinwhyDir);
+  if (!inside(realBoard, realPinwhy)) throw new Error('.pinwhy escapes boardRoot');
+  const eventsFile = path.join(realPinwhy, 'events.jsonl');
+  const fileLstat = await fs.lstat(eventsFile);
+  if (fileLstat.isSymbolicLink() || !fileLstat.isFile()) throw new Error('events.jsonl is not a regular file');
+  const realEvents = await fs.realpath(eventsFile);
+  if (!inside(realPinwhy, realEvents)) throw new Error('events.jsonl escapes .pinwhy');
+  return realBoard;
+}
+
 async function findBoardRoot(startDir) {
   let cur = startDir;
   while (true) {
     try {
-      const events = path.join(cur, '.pinwhy', 'events.jsonl');
-      const stat = await fs.stat(events);
-      if (stat.isFile()) return cur;
+      return await hasContainedBoard(cur);
     } catch { /* walk up to parent directory */ }
     const parent = path.dirname(cur);
     if (parent === cur) break;
@@ -57,8 +70,7 @@ export async function selectScope(config, exec) {
     const row = candidates[0];
     let boardRoot;
     try {
-      boardRoot = await directory(row.boardRoot);
-      if (!(await fs.stat(path.join(boardRoot, '.pinwhy', 'events.jsonl'))).isFile()) throw new Error('events.jsonl is not a file');
+      boardRoot = await hasContainedBoard(row.boardRoot);
     } catch (cause) {
       throw new PinwhyError('BOARD_NOT_INITIALIZED', 'Initialize the configured board explicitly with pinwhy init; the plugin does not initialize projects.', { cause });
     }

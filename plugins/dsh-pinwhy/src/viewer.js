@@ -199,16 +199,26 @@ function proxyViewer(ctx, viewers, req, res) {
     res.writeHead('rejection' in admission ? admission.rejection : 403); res.end(); return;
   }
   if (!['GET', 'HEAD'].includes(req.method)) { res.writeHead(405, { Allow: 'GET, HEAD' }); res.end(); return; }
+  const rawUrl = req.url;
+  if (typeof rawUrl !== 'string' || !rawUrl.startsWith('/') || rawUrl.startsWith('//')) {
+    res.writeHead(400); res.end(); return;
+  }
+  let url;
+  try { url = new URL(rawUrl, 'http://viewer.invalid'); } catch { res.writeHead(400); res.end(); return; }
   const abort = new AbortController();
   res.once('close', () => abort.abort());
-  const url = new URL(req.url, 'http://viewer.invalid');
   viewers.resolve(url.pathname, abort.signal).then(origin => {
     if (abort.signal.aborted) return;
     const upstream = http.request(new URL(url.pathname + url.search, origin), {
       method: req.method, signal: abort.signal, headers: { accept: req.headers.accept ?? '*/*' },
     }, response => {
       // Do not forward cookies or grant cross-origin access; this stays inside the authenticated Host.
-      const headers = {};
+      const headers = {
+        'x-content-type-options': 'nosniff',
+        'x-frame-options': 'SAMEORIGIN',
+        'referrer-policy': 'no-referrer',
+        'content-security-policy': "frame-ancestors 'self'",
+      };
       for (const key of ['content-type', 'cache-control']) if (response.headers[key]) headers[key] = response.headers[key];
       res.writeHead(response.statusCode ?? 502, headers);
       pipeline(response, res, () => { /* client/upstream close handled by stream events */ });

@@ -186,7 +186,9 @@ function Workspace() {
   }
 
   // While a checkpoint is shown (or still loading over the live picture) nothing can be written.
-  const writable = !isStatic && !timeline.active && snapshot.meta.writable === true;
+  // Framed or embedded views stay strictly read-only to prevent clickjacked mutations.
+  const isFramed = typeof window !== 'undefined' && window.parent !== window;
+  const writable = !isStatic && !timeline.active && !presentation.embedded && !isFramed && snapshot.meta.writable === true;
   const stats = snapshot.stats || {};
   const toggleTimeline = isStatic ? undefined : () => {
     if (timelineOpen) { timeline.pause(); setAsOf(null); }

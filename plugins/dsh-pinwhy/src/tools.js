@@ -239,12 +239,14 @@ const operations = [
     access: 'write',
     command(args) {
       if (!Array.isArray(args.operations) || !args.operations.length) throw new TypeError('operations must be a non-empty array');
+      if (args.operations.length > 500) throw new TypeError('operations must not exceed 500 entries');
       const reqId = args.requestId ? text(args.requestId, 'requestId') : `dsh-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
       return ['batch', '--json', `--request-id=${reqId}`, ...(args.rejectTruncation === true ? ['--no-truncate'] : [])];
     },
     input(args) {
       return args.operations.map((op) => {
         if (!op || typeof op !== 'object' || Array.isArray(op)) throw new TypeError('each batch operation must be an object');
+        if (Object.hasOwn(op, 'agent')) throw new TypeError('batch operations cannot override session agent identity');
         return JSON.stringify(op);
       }).join('\n') + '\n';
     },

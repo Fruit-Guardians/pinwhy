@@ -46,7 +46,7 @@ function fixture(t, platform, { installed = true, loaded = true } = {}) {
     } });
   } else {
     adapter = createWindowsService({ home: root, dataHome: path.join(root, 'local-data'), run(command, args) {
-      assert.equal(command, 'powershell.exe');
+      assert.equal(command.toLowerCase().endsWith('\\windowspowershell\\v1.0\\powershell.exe'), true, command);
       assert.deepEqual(args.slice(0, 4), ['-NoLogo', '-NoProfile', '-NonInteractive', '-EncodedCommand']);
       const script = Buffer.from(args[4], 'base64').toString('utf16le');
       state.scripts.push(script);
