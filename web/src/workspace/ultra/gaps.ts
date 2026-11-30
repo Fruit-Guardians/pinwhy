@@ -30,7 +30,13 @@ export function deriveGaps(nodes: BoardNode[], edges: BoardEdge[], byId: Map<str
   const unbackedVerdicts: UltraGapNode[] = [];
   for (const node of nodes) {
     if (!['finding', 'vuln', 'hypothesis'].includes(node.type)) continue;
-    if (!['confirmed', 'refuted'].includes(node.status || '')) continue;
+    const isExplicitVerdict = ['confirmed', 'refuted'].includes(node.status || '');
+    const isBareHighConfidenceClaim = ['finding', 'vuln'].includes(node.type)
+      && !['dead', 'refuted', 'superseded', 'deferred'].includes(node.status || '')
+      && !hasTag(node, 'role=primitive')
+      && ['confirmed', 'reproduced', 'static-confirmed'].includes(node.confidence || '')
+      && !String(node.detail || '').trim();
+    if (!isExplicitVerdict && !isBareHighConfidenceClaim) continue;
     const hasIn = (incoming.get(node.id) || []).some((e) => VERDICT_IN.has(e.kind));
     const hasOut = (outgoing.get(node.id) || []).some((e) => EVIDENCE_OUT.has(e.kind));
     if (!hasIn && !hasOut) unbackedVerdicts.push(compactGapNode(node));

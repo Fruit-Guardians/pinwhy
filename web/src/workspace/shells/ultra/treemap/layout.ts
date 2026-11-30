@@ -154,6 +154,9 @@ export function perceptualLineWeight(lines: number): number {
 }
 
 export function formatTileTitle(bar: UltraOrbitalBar, multiSlicePaths: Set<string>): { title: string; isTest: boolean } {
+  if (bar.slice?.kind === 'probe' && bar.slice.title) {
+    return { title: bar.slice.title, isTest: false };
+  }
   const raw = bar.slice?.path || bar.shortLabel;
   const parts = raw.split('/').filter(Boolean);
   const file = parts[parts.length - 1] || bar.shortLabel;

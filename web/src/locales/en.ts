@@ -516,6 +516,7 @@ export const en: Messages = {
   "ultra.inspector.backSlice": "Back to slice",
   "ultra.inspector.copyLoc": "Copy slice range",
   "ultra.footer.linesStat": "{done}/{total} LOC covered · {nodes} board nodes · J/K step",
+  "ultra.footer.probesStat": "{done}/{total} probes covered · {nodes} board nodes · J/K step",
   "ultra.metric.slices": "slices",
   "ultra.metric.cleared": "cleared",
   "ultra.metric.blind": "blind",

@@ -23,8 +23,22 @@ pinwhy-ultra add "<待测/待核目标1>" "<目标2>" [--sector "src/auth"] [--a
 ```
 
 - 在 **Phase 0 建模期** 用于把入口路由、权限组合、边缘状态与回归项穷举进任务池；在 **Phase 1 审查实测中** 用于工蜂撞见隐藏分支时就地裂变新探针。
-- `--at` 支持 `path`、`path:line` 或 `path:start-end`；省略 `--sector` 时自动由 `--at` 路径推导扇区（无 `--at` 时默认归入 `general`）。
+- `--at` 支持源码定位（`path`、`path:line`、`path:start-end`）、完整 URL（`https://host[:port]/path[#L10]`）及 HTTP 路由（`"POST /api/v1/orders"`、`"api/v1/orders"`；注意裸 `/path` 在宿主机上表示文件系统绝对路径，Web 路由请带 HTTP 方法前缀、完整 URL 或省略前导 `/`）。省略 `--sector` 时自动由 `--at` 推导扇区（无 `--at` 时默认归入 `general`）。
 - 新探针分配短 ID（`p1`, `p2`, ...），与文件切片共用 `next`、`done`、`reopen`、`--depends-on` 与人类追问闭环。
+
+### `batch` — 跨扇区探针录入与多条异构回执原子提交
+
+```sh
+pinwhy-ultra batch [--file ops.jsonl] [--check] --cwd "/已确认项目" [--json] <<'EOF'
+{"op":"add","ref":"login","sector":"auth","at":"POST /api/login","title":"验证空口令与枚举提示差异"}
+{"op":"add","sector":"idor","at":"GET /api/orders","dependsOn":["$login"],"title":"普通账号互查订单 ID"}
+{"op":"done","id":"p1","note":"GET 200 无 5xx，响应 34KB","refs":[]}
+{"op":"done","id":"p2","note":"复现响应头缺失 CSP","refs":["fd1"]}
+EOF
+```
+
+- 支持 JSON 数组、`{"ops":[...]}` 或按行分隔的 JSONL；支持同批次内 `"ref": "name"` 与 `"$name"` 引用。
+- 单锁全量预校验，任一操作参数或 `--refs` 主黑板节点不存在时整批拒绝写入，避免半截脏状态。
 
 ### `exclude` — 有据归档非范围/无需深读资产
 
@@ -55,7 +69,7 @@ pinwhy-ultra reopen s4 p2 --reason "配置逻辑调整，需重新实测" --cwd 
 pinwhy-ultra reset --yes --cwd "/已确认项目"
 ```
 
-- `--refs` 会严格校验节点 ID 在 `.pinwhy/events.jsonl` 中存在；带上 `--refs` 时默认状态为 `flagged`，不带时为 `cleared`。
+- `--refs` 会严格校验节点 ID 在 `.pinwhy/events.jsonl` 中存在；当引用节点包含有效风险发现（`finding`/`vuln`）、原语/反常点（`role=primitive`/`role=anomaly`）、开放线程或人类信号时自动标为 `flagged`，若仅引用普通正面 `fact`/`observation`/`result`（或后续复核将所引用结论全部 `refuted`/`dead`/`superseded`/`deferred`），有效状态会自动保持或收敛回 `cleared`。需要强制指定时可显式传 `--status flagged|cleared`。
 - 若两个或多个切片/探针通过 `--depends-on` 形成互相依赖闭环（如 `p13 -> s31 -> p13`），只有闭环内所有成员均标记 `done` 后才会一同收敛（`breadthComplete=true`）。`done` / `next` / `check` 会输出非阻塞的 `dependency-cycle` 提示；若并非真正互为前提，可用回显提供的 `pinwhy-ultra done <id> --depends-on none`（保留其他依赖时传 `none,<dep>`）解除循环。
 - `reset` 向 `.pinwhy/ultra/ledger.jsonl` 追加一条 `reset` 记录以清空当前投影，不擦除历史台账记录，也**绝不触碰主黑板 `.pinwhy/events.jsonl`**。
 

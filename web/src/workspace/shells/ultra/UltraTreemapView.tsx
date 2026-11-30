@@ -159,7 +159,8 @@ export function UltraTreemapView({
               const innerTiles = squarify(weightedBars, bodyRect, 4);
               const isSecSel = selectedSector === sec.sector;
               const secDimmed = filterActive && !sec.matchesFilter;
-              const hasFindings = sec.findingsCount > 0 || sec.flaggedSlices > 0;
+              const hasFindings = sec.findingsCount > 0;
+              const hasFlagged = sec.flaggedSlices > 0;
 
               return (
                 <section
@@ -191,12 +192,12 @@ export function UltraTreemapView({
                       className="ultra-mono flex min-w-0 items-center gap-1.5 text-left text-[11px] font-semibold text-[var(--u-ink)] hover:text-[var(--u-mint)]"
                     >
                       <span className="truncate">{shortSectorLabel(sec.sector)}</span>
-                      {rect.w >= 175 && (
+                      {rect.w >= 175 && sec.totalLines > 0 && (
                         <span className="shrink-0 font-normal text-[var(--u-dim)]">{sec.totalLines}L</span>
                       )}
                     </button>
                     <div className="ultra-mono flex shrink-0 items-center gap-1.5 text-[10px]">
-                      <span style={{ color: hasFindings ? 'var(--u-crimson)' : sec.coveredSlices === sec.totalSlices ? 'var(--u-mint)' : 'var(--u-dim)' }}>
+                      <span style={{ color: hasFindings ? 'var(--u-crimson)' : hasFlagged ? 'var(--u-amber)' : sec.coveredSlices === sec.totalSlices ? 'var(--u-mint)' : 'var(--u-dim)' }}>
                         {sec.coveredSlices}/{sec.totalSlices}
                       </span>
                       {rect.w >= 120 && (

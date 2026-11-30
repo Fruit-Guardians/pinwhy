@@ -515,6 +515,7 @@ export const zhHK: Messages = {
   "ultra.inspector.backSlice": "返回切片",
   "ultra.inspector.copyLoc": "複製路徑範圍",
   "ultra.footer.linesStat": "已審 {done}/{total} 行 · {nodes} 黑板節點 · J/K 切換",
+  "ultra.footer.probesStat": "已核 {done}/{total} 探針 · {nodes} 黑板節點 · J/K 切換",
   "ultra.metric.slices": "切片",
   "ultra.metric.cleared": "已清",
   "ultra.metric.blind": "盲區",

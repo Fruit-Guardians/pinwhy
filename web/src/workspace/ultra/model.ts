@@ -102,7 +102,9 @@ function buildSliceBar(
     label: isProbe ? (slice.title || slice.path) : `${slice.path}:${slice.startLine}-${slice.endLine}`,
     shortLabel: isProbe ? (slice.title || relativeInSector(slice.path, slice.sector)) : relativeInSector(slice.path, slice.sector),
     rangeLabel: isProbe
-      ? (slice.path && !slice.path.startsWith('[probe]/') ? `${relativeInSector(slice.path, slice.sector)}:${slice.startLine} · probe` : 'probe')
+      ? (slice.path && !slice.path.startsWith('[probe]/')
+          ? `${relativeInSector(slice.path, slice.sector)}${slice.startLine > 1 ? `:${slice.startLine}` : ''} · probe`
+          : 'probe')
       : `:${slice.startLine}-${slice.endLine} · ${slice.lines}L`,
     sublabel: isProbe ? (slice.note || slice.title || 'probe') : (slice.note || `${slice.lines}L`),
     lines: slice.lines,
@@ -171,16 +173,21 @@ function populateLedgerBuckets({
       continue;
     }
     const loc = parseNodeLocation(node);
-    if (loc?.path) {
+    if (loc?.path && !loc.path.startsWith('[probe]/')) {
       const candidates = slicesByPath.get(loc.path);
       if (candidates?.length) {
-        const hit = (loc.line !== null
-          ? candidates.find((s) => loc.line! >= s.startLine && loc.line! <= s.endLine)
-          : null) || candidates[0];
-        sliceNodes.get(hit.id)!.push(node);
-        assignedNodeIds.add(node.id);
-        nodeSectorMap.set(node.id, hit.sector);
-        continue;
+        const lineHits = loc.line !== null
+          ? candidates.filter((s) => loc.line! >= s.startLine && loc.line! <= s.endLine)
+          : [];
+        const pool = lineHits.length ? lineHits : candidates;
+        const nonProbe = pool.find((s) => s.kind !== 'probe');
+        const hit = nonProbe || (pool.length === 1 ? pool[0] : null);
+        if (hit) {
+          sliceNodes.get(hit.id)!.push(node);
+          assignedNodeIds.add(node.id);
+          nodeSectorMap.set(node.id, hit.sector);
+          continue;
+        }
       }
     }
     const sec = sectorOfNode(node);
@@ -475,14 +482,15 @@ export function buildUltraModel(
   const findingsCount = allNodes.filter((n) => ['finding', 'vuln'].includes(n.type) && !isRetiredNode(n)).length;
   const primitivesCount = allNodes.filter((n) => hasTag(n, 'role=primitive') || hasTag(n, 'role=anomaly') || n.type === 'anomaly').length;
 
+  const ledgerBars = sourceMode === 'ledger' ? bars.filter((b) => b.kind === 'slice') : bars;
   const totalSlices = sourceMode === 'ledger' && ultra ? ultra.summary.totalSlices : bars.length;
   const clearedSlices = sourceMode === 'ledger' && ultra ? ultra.summary.coveredSlices : bars.filter((b) => b.status === 'cleared' || b.status === 'flagged' || b.status === 'excluded').length;
-  const zeroNodeCleared = bars.filter((b) => b.status === 'cleared' && b.nodeIds.length === 0 && !(b.slice?.humanFollowups?.length)).length;
-  const flaggedSlicesCount = bars.filter((b) => b.status === 'flagged').length;
-  const shallowSlicesCount = bars.filter((b) => b.status === 'shallow' || b.status === 'stale').length;
-  const pendingSlicesCount = bars.filter((b) => b.status === 'pending').length;
+  const zeroNodeCleared = ledgerBars.filter((b) => b.status === 'cleared' && b.nodeIds.length === 0 && !(b.slice?.humanFollowups?.length)).length;
+  const flaggedSlicesCount = sourceMode === 'ledger' && ultra ? ultra.summary.flagged : bars.filter((b) => b.status === 'flagged').length;
+  const shallowSlicesCount = sourceMode === 'ledger' && ultra ? ultra.summary.shallow + ultra.summary.stale : bars.filter((b) => b.status === 'shallow' || b.status === 'stale').length;
+  const pendingSlicesCount = sourceMode === 'ledger' && ultra ? ultra.summary.pending : bars.filter((b) => b.status === 'pending').length;
   const totalLines = sourceMode === 'ledger' && ultra ? ultra.summary.totalLines : bars.reduce((a, b) => a + b.lines, 0);
-  const pendingLines = bars.filter((b) => b.status === 'pending' || b.status === 'shallow' || b.status === 'stale').reduce((a, b) => a + b.lines, 0);
+  const pendingLines = ledgerBars.filter((b) => b.status === 'pending' || b.status === 'shallow' || b.status === 'stale').reduce((a, b) => a + b.lines, 0);
   const blindSpots = sourceMode === 'ledger' && ultra ? ultra.summary.remainingSlices + ultra.summary.untrackedFiles + ultra.summary.diskStale : gaps.openThreads.length;
   const commitmentComplete = sourceMode === 'ledger' && ultra
     ? Boolean(ultra.commitmentComplete ?? (ultra.breadthComplete && gaps.unbackedVerdicts.length === 0))

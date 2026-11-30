@@ -21,7 +21,9 @@ const UPDATE = process.env.UPDATE_CONTRACT === '1';
 const PACKAGE_VERSION = JSON.parse(fs.readFileSync(path.join(REPO, 'package.json'), 'utf8')).version;
 const RESOURCE_PATHS = new Map([
   [fs.realpathSync(CLI), '<runtime>/bin/pinwhy.js'],
+  [fs.realpathSync(path.join(REPO, 'bin', 'pinwhy-ultra.js')), '<runtime>/bin/pinwhy-ultra.js'],
   [fs.realpathSync(path.join(REPO, 'skills', 'pinwhy')), '<runtime>/skills/pinwhy'],
+  [fs.realpathSync(path.join(REPO, 'skills', 'pinwhy-ultra')), '<runtime>/skills/pinwhy-ultra'],
 ]);
 
 // Fixture times sit on 2026-01-01; anything later was written by the run itself.
@@ -383,14 +385,24 @@ test('capabilities resource paths identify actual complete runtime resources bef
   const declared = capabilities();
   assert.equal(declared.features.resourcePaths, true);
   assert.ok(path.isAbsolute(declared.resources.cli));
+  assert.ok(path.isAbsolute(declared.resources.ultraCli));
   assert.ok(path.isAbsolute(declared.resources.skill));
+  assert.ok(path.isAbsolute(declared.resources.ultraSkill));
   assert.equal(fs.realpathSync(declared.resources.cli), fs.realpathSync(CLI));
+  assert.equal(fs.realpathSync(declared.resources.ultraCli), fs.realpathSync(path.join(REPO, 'bin', 'pinwhy-ultra.js')));
   assert.equal(fs.realpathSync(declared.resources.skill), fs.realpathSync(path.join(REPO, 'skills', 'pinwhy')));
+  assert.equal(fs.realpathSync(declared.resources.ultraSkill), fs.realpathSync(path.join(REPO, 'skills', 'pinwhy-ultra')));
   assert.ok(fs.statSync(declared.resources.cli).isFile());
+  assert.ok(fs.statSync(declared.resources.ultraCli).isFile());
   assert.ok(fs.statSync(path.join(declared.resources.skill, 'SKILL.md')).isFile());
   assert.ok(fs.statSync(path.join(declared.resources.skill, 'references')).isDirectory());
+  assert.ok(fs.statSync(path.join(declared.resources.ultraSkill, 'SKILL.md')).isFile());
+  assert.ok(fs.statSync(path.join(declared.resources.ultraSkill, 'references')).isDirectory());
   assert.deepEqual(normalize(declared.resources, '/unused-contract-root'), {
-    cli: '<runtime>/bin/pinwhy.js', skill: '<runtime>/skills/pinwhy',
+    cli: '<runtime>/bin/pinwhy.js',
+    ultraCli: '<runtime>/bin/pinwhy-ultra.js',
+    skill: '<runtime>/skills/pinwhy',
+    ultraSkill: '<runtime>/skills/pinwhy-ultra',
   });
 });
 

@@ -515,6 +515,7 @@ export const ja: Messages = {
   "ultra.inspector.backSlice": "スライスに戻る",
   "ultra.inspector.copyLoc": "スライス範囲をコピー",
   "ultra.footer.linesStat": "{done}/{total} 行完了 · {nodes} ボード記録 · J/K で移動",
+  "ultra.footer.probesStat": "{done}/{total} プローブ完了 · {nodes} ボード記録 · J/K で移動",
   "ultra.metric.slices": "スライス",
   "ultra.metric.cleared": "完了",
   "ultra.metric.blind": "盲点",

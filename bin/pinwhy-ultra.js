@@ -11,7 +11,7 @@ const ROOT = path.resolve(HERE, '..');
 const VERSION = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version;
 
 try {
-  runUltraCli({ argv: process.argv.slice(2), version: VERSION });
+  await runUltraCli({ argv: process.argv.slice(2), version: VERSION, root: ROOT });
 } catch (error) {
   if (process.argv.includes('--json')) {
     process.stderr.write(`${JSON.stringify({

@@ -17,6 +17,7 @@
       "exitCode": 0,
       "output": {
         "schema": "pinwhy.node-add.v2",
+        "id": "o1",
         "node": {
           "id": "o1",
           "type": "observation",

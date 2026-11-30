@@ -80,7 +80,9 @@ export function HumanInjectionForm({
               title: title.trim(),
               ...(detail.trim() ? { detail: detail.trim() } : {}),
               status: 'open',
-              at: `${activeSlice.path}:${activeSlice.startLine}`,
+              ...(!activeSlice.path.startsWith('[probe]/')
+                ? { at: activeSlice.kind === 'probe' && activeSlice.startLine <= 1 ? activeSlice.path : `${activeSlice.path}:${activeSlice.startLine}` }
+                : {}),
               tags: [`component=${activeSlice.sector}`, `slice=${activeSlice.id}`],
               ...(goalId ? { target: goalId, relation: 'related-to' } : {}),
             }, operation)
@@ -121,7 +123,10 @@ export function HumanInjectionForm({
             >
               {sectorSlices.map((sl) => (
                 <option key={sl.id} value={sl.id}>
-                  {t('ultra.inject.sliceTarget', { id: sl.id, range: `${sl.path}:${sl.startLine}-${sl.endLine}` })}
+                  {t('ultra.inject.sliceTarget', {
+                    id: sl.id,
+                    range: sl.kind === 'probe' ? (sl.title || sl.path) : `${sl.path}:${sl.startLine}-${sl.endLine}`,
+                  })}
                 </option>
               ))}
               <option value="__sector__">

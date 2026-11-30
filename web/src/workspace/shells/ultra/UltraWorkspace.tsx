@@ -300,7 +300,7 @@ export function UltraWorkspace({
                 onClick={() => handleSelectSector(model.nextWave!.sector)}
                 className="ultra-mono text-[var(--u-ink)] hover:text-[var(--u-cyan)]"
               >
-                {model.nextWave.sector} ({model.nextWave.slices.length} · {model.nextWave.totalLines}L)
+                {model.nextWave.sector} ({model.nextWave.slices.length}{model.nextWave.totalLines > 0 ? ` · ${model.nextWave.totalLines}L` : ''})
               </button>
               <button
                 type="button"
@@ -336,11 +336,17 @@ export function UltraWorkspace({
 
         <div className="ultra-mono hidden items-center gap-3 text-[10.5px] text-[var(--u-dim)] lg:flex">
           <span>
-            {t('ultra.footer.linesStat', {
-              done: doneLines,
-              total: model.metrics.totalLines,
-              nodes: model.metrics.boardNodesCount,
-            })}
+            {model.metrics.totalLines > 0
+              ? t('ultra.footer.linesStat', {
+                  done: doneLines,
+                  total: model.metrics.totalLines,
+                  nodes: model.metrics.boardNodesCount,
+                })
+              : t('ultra.footer.probesStat', {
+                  done: model.metrics.clearedSlices,
+                  total: model.metrics.totalSlices,
+                  nodes: model.metrics.boardNodesCount,
+                })}
           </span>
         </div>
       </footer>

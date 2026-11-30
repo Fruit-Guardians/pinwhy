@@ -297,3 +297,23 @@ test('Windows current publication refuses an unmanaged directory and reports cle
     assert.equal(fs.readFileSync(path.join(retired, 'marker'), 'utf8'), 'first');
   }));
 });
+
+test('installLauncher and inspectIntegrationPaths install and verify companion pinwhy-ultra launcher when present', (t) => {
+  const { home, project, cli } = fixture(t);
+  const ultraCli = path.join(path.dirname(cli), 'pinwhy-ultra.js');
+  fs.writeFileSync(ultraCli, `console.log(JSON.stringify({ ultraArgs: process.argv.slice(2) }));\n`);
+
+  withHome(home, () => {
+    const res = installLauncher({ cli });
+    assert.ok(res.ultraFile, 'companion ultraFile should be created when pinwhy-ultra.js exists');
+    assert.equal(path.basename(res.ultraFile), WINDOWS ? 'pinwhy-ultra.cmd' : 'pinwhy-ultra');
+    const execRes = runLauncher(res.ultraFile, ['check', '--compact']);
+    assert.equal(execRes.status, 0, execRes.stderr);
+    assert.deepEqual(JSON.parse(execRes.stdout).ultraArgs, ['check', '--compact']);
+
+    const entries = inspectIntegrationPaths({ cwd: project, cli });
+    const ultraEntry = entries.find((entry) => entry.kind === 'launcher.ultra');
+    assert.ok(ultraEntry);
+    assert.equal(ultraEntry.state, 'current');
+  });
+});

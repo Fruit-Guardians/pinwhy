@@ -76,7 +76,10 @@ export function TreemapKpiStrip({
       >
         <span className="ultra-mono text-[10px] uppercase tracking-wider text-[var(--u-dim)]">{t('ultra.kpi.pending')}</span>
         <span className="ultra-mono mt-0.5 text-[15px] font-semibold text-[var(--u-ink-2)]">
-          {model.metrics.pendingSlices} <span className="text-[11px] font-normal text-[var(--u-dim)]">({model.metrics.pendingLines.toLocaleString()}L)</span>
+          {model.metrics.pendingSlices}{' '}
+          <span className="text-[11px] font-normal text-[var(--u-dim)]">
+            ({model.metrics.totalLines > 0 ? `${model.metrics.pendingLines.toLocaleString()}L` : model.metrics.pendingSlices === 0 ? t('ultra.gate.clear') : `${model.metrics.pendingSlices} ${t('ultra.metric.slices')}`})
+          </span>
         </span>
       </button>
     </div>

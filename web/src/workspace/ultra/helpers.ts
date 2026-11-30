@@ -56,7 +56,17 @@ export function buildSliceMicroGraph(model: UltraModel, sliceId: string): UltraS
 }
 
 export function sectorFromPath(filePath: string): string {
-  const clean = filePath.replace(/\\/g, '/').replace(/^\.\//, '');
+  const clean = filePath
+    .replace(/\\/g, '/')
+    .trim()
+    .replace(/^(?:GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)\s+/i, '')
+    .replace(/^\.\//, '');
+  const urlMatch = /^[a-zA-Z][a-zA-Z0-9+.-]*:\/\/([^/]+)(\/.*)?$/.exec(clean);
+  if (urlMatch) {
+    const rest = (urlMatch[2] || '').split('/').filter(Boolean);
+    const urlDirs = rest.slice(0, -1);
+    return urlDirs.length ? urlDirs.slice(0, Math.min(2, urlDirs.length)).join('/') : urlMatch[1];
+  }
   const parts = clean.split('/').filter(Boolean);
   if (parts.length <= 1) return 'root';
   const dirs = parts.slice(0, -1);
@@ -70,9 +80,15 @@ export function parseNodeLocation(node: BoardNode): { path: string; line: number
   const loc = node.loc;
   if (!loc) return null;
   if (typeof loc === 'string') {
-    const m = /^(.+?):(\d+)(?::\d+)?$/.exec(loc.trim());
+    const trimmed = loc.trim();
+    if (!trimmed) return null;
+    if (/^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//.test(trimmed)) {
+      const frag = /^(.+?)#L(\d+)/i.exec(trimmed);
+      return frag ? { path: frag[1], line: Number(frag[2]) } : { path: trimmed, line: null };
+    }
+    const m = /^(.+?):(\d+)(?::\d+)?$/.exec(trimmed);
     if (m) return { path: m[1].replace(/\\/g, '/'), line: Number(m[2]) };
-    return loc.trim() ? { path: loc.trim().replace(/\\/g, '/'), line: null } : null;
+    return { path: trimmed.replace(/\\/g, '/'), line: null };
   }
   if (typeof loc === 'object' && !Array.isArray(loc)) {
     const obj = loc as { path?: unknown; line?: unknown };
@@ -161,7 +177,8 @@ export function barMatchesFilter(
     return bar.status === 'pending' || bar.status === 'stale' || bar.status === 'shallow' || nodes.some(isOpenNode);
   }
   if (filter === 'hits') {
-    return bar.beacons.some((b) => b.tone === 'critical' || b.tone === 'hot') ||
+    return bar.status === 'flagged' ||
+      bar.beacons.some((b) => b.tone === 'critical' || b.tone === 'hot') ||
       nodes.some((n) => ['finding', 'vuln'].includes(n.type) && !isRetiredNode(n));
   }
   if (filter === 'primitives') {

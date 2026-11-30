@@ -9,9 +9,9 @@ import { fileURLToPath } from 'node:url';
 import { openWebModules } from '../helpers/load-web-module.mjs';
 import { isAuxiliaryPath, scanTargetTree, sliceContent } from '../../lib/ultra/scanner.js';
 import { computeEffectiveSlices, formatBreakCycleCommand, parseProbeLocation } from '../../lib/ultra/slices.js';
-import { addUltraProbes, buildUltraSnapshot, excludeUltraSlices, markUltraDone, nextUltraBatches, reopenUltraSlices, syncUltra } from '../../lib/ultra/engine.js';
+import { addUltraProbes, batchUltra, buildUltraSnapshot, excludeUltraSlices, markUltraDone, nextUltraBatches, reopenUltraSlices, syncUltra } from '../../lib/ultra/engine.js';
 import { appendUltraRecord } from '../../lib/ultra/ledger.js';
-import { addEdge, addNode } from '../../lib/store.js';
+import { addEdge, addNode, patchNode } from '../../lib/store.js';
 import { renderExport } from '../../lib/exports/html.js';
 import { startServer } from '../../lib/server.js';
 
@@ -877,4 +877,126 @@ test('Ultra detects mutual dependency cycles, emits non-blocking warnings/hints,
   assert.equal(triDone.warnings?.[0].code, 'dependency_cycle');
   assert.deepEqual(triDone.warnings?.[0].cycle, [s1Id, s2Id, s3Id, s1Id]);
   assert.equal(triDone.warnings?.[0].resolved, true);
+});
+
+test('black-box / pure-probe mode skips false disk drift, supports URL & HTTP route anchors, converges refuted/benign refs, and runs atomic batch', async (t) => {
+  const dir = makeTempProject(t);
+  // Scratch files and local reproducer scripts sit in root without running sync.
+  writeFiles(dir, {
+    '.ultra_goal_id': 'null\n',
+    '.ultra_findings': 'F1=fd1\n',
+    'repro.py': 'print("http probe")\n',
+  });
+  assert.equal(run(PINWHY_CLI, ['init', '--title', 'Blackbox Ultra Sweep', '--cwd', dir], dir).status, 0);
+  const g1Json = JSON.parse(run(PINWHY_CLI, ['goal', 'Blackbox pre-release sweep', '--cwd', dir, '--no-init', '--json'], dir).stdout);
+  assert.equal(g1Json.id, g1Json.node.id, 'goal/node add --json exposes top-level id matching node.id');
+  const g1 = g1Json.node;
+  const fPass = addNode({ type: 'fact', title: 'WAF blocks XSS payloads with 403', status: 'confirmed', confidence: 'confirmed', target: g1.id }, dir).node;
+  const fdFalsePos = addNode({ type: 'finding', title: 'Suspected HSTS lowercase directive bug', severity: 'low', confidence: 'confirmed', status: 'open', detail: 'Strict-Transport-Security: max-age=31536000;includesubdomains', target: g1.id }, dir).node;
+  const fdDowngraded = addNode({ type: 'finding', title: 'Missing CSP on search endpoint', severity: 'medium', confidence: 'confirmed', status: 'open', detail: 'GET /search/pcRender has no CSP header', target: g1.id }, dir).node;
+  const fdBareHighConf = addNode({ type: 'vuln', title: 'Bare unbacked high-confidence claim', severity: 'high', confidence: 'confirmed', status: 'open', target: g1.id }, dir).node;
+  const qBoundary = addNode({ type: 'question', title: 'Clarify cross-domain token semantics with ops', status: 'open', target: g1.id }, dir).node;
+
+  // 1) URL with port and HTTP method + route parse cleanly without port-as-line or <external> masking.
+  assert.deepEqual(parseProbeLocation('https://ics.example.com:7002/entry.html'), {
+    path: 'https://ics.example.com:7002/entry.html',
+    startLine: 1,
+    endLine: 1,
+  });
+  assert.deepEqual(parseProbeLocation('POST /search/pcRender'), {
+    path: 'POST /search/pcRender',
+    startLine: 1,
+    endLine: 1,
+  });
+
+  // 2) Atomic batch adds probes across sectors with $ref dependencies and rejects partial writes on error.
+  const badBatch = run(ULTRA_CLI, ['batch', '--cwd', dir, '--json'], dir);
+  assert.notEqual(badBatch.status, 0);
+
+  const batchFile = path.join(dir, 'ops.jsonl');
+  fs.writeFileSync(batchFile, [
+    JSON.stringify({ op: 'add', ref: 'waf', sector: 'input-upload', at: 'POST /search/pcRender', title: 'Verify XSS payload blocked by WAF' }),
+    JSON.stringify({ op: 'add', ref: 'csrf', sector: 'auth-session', at: 'POST /search/pcRender', dependsOn: ['$waf'], title: 'Verify unauthenticated admin action 404' }),
+    JSON.stringify({ op: 'add', ref: 'hsts', sector: 'sec-headers', at: 'https://www.example.com:8443/', title: 'Verify HSTS header syntax' }),
+    JSON.stringify({ op: 'add', ref: 'csp', sector: 'sec-headers', title: 'Verify CSP policy on dynamic pages' }),
+  ].join('\n') + '\n');
+
+  const dryCheck = JSON.parse(run(ULTRA_CLI, ['batch', '--file', batchFile, '--check', '--cwd', dir, '--json'], dir).stdout);
+  assert.equal(dryCheck.valid, true);
+  assert.equal(dryCheck.addedIds.length, 4);
+  assert.equal(buildUltraSnapshot(dir).initialized, false, '--check must not write to ledger');
+
+  const appliedAdd = JSON.parse(run(ULTRA_CLI, ['batch', '--file', batchFile, '--cwd', dir, '--json'], dir).stdout);
+  assert.equal(appliedAdd.applied, 4);
+  const { waf: pWaf, csrf: pCsrf, hsts: pHsts, csp: pCsp } = appliedAdd.refs;
+
+  // Ambiguous shared endpoint path in `done` refuses to silently complete multiple probes at once.
+  assert.throws(
+    () => markUltraDone(dir, { sliceIds: ['POST /search/pcRender'], note: 'Should reject ambiguous probe path' }),
+    (err) => err.code === 'invalid_value' && /Ambiguous probe location/.test(err.message),
+  );
+
+  // Batch review with distinct notes and refs:
+  // - pWaf links benign fact fPass -> stays cleared (not flagged!).
+  // - pHsts links fdFalsePos -> initially flagged.
+  // - pCsp links fdDowngraded -> initially flagged.
+  const reviewRes = batchUltra(dir, {
+    ops: [
+      { op: 'done', id: pWaf, note: '403 custom WAF page on <script> and event handlers', refs: [fPass.id] },
+      { op: 'done', id: pCsrf, note: 'All 3 admin endpoints return 404 on public vhost' },
+      { op: 'done', id: pHsts, note: 'Observed lowercase includesubdomains directive', refs: [fdFalsePos.id] },
+      { op: 'done', id: pCsp, note: 'Dynamic search response lacks CSP header', refs: [fdDowngraded.id] },
+    ],
+  });
+  assert.equal(reviewRes.summary.coveredSlices, 4);
+  assert.equal(reviewRes.summary.cleared, 2, 'linking a benign fact keeps probe cleared');
+  assert.equal(reviewRes.summary.flagged, 2);
+
+  // 3) Default `pinwhy-ultra check` (without --no-disk!) in pure-probe mode (syncCount === 0)
+  //    does NOT flag repro.py or .ultra_* as untracked source files: breadthComplete === true!
+  //    Meanwhile bare high-confidence claim without detail or evidence edge is caught by C3 unbackedVerdicts.
+  const midSnap = JSON.parse(run(ULTRA_CLI, ['check', '--cwd', dir, '--json'], dir).stdout);
+  assert.equal(midSnap.syncCount, 0);
+  assert.deepEqual(midSnap.gaps.untrackedFiles, []);
+  assert.equal(midSnap.breadthComplete, true);
+  assert.equal(midSnap.commitmentComplete, false, 'bare high-confidence vuln without detail or edge blocks C3');
+  assert.deepEqual(midSnap.gaps.unbackedVerdicts.map((v) => v.id), [fdBareHighConf.id]);
+
+  // 4) Adversarial skeptic refutes fdFalsePos (`refuted` + `contradicts`), downgrades fdDowngraded to low observation,
+  //    and backs/retires fdBareHighConf -> flagged probes automatically converge to `cleared`!
+  const fRfc = addNode({ type: 'fact', title: 'RFC 6797 §6.1 directive names are case-insensitive', status: 'confirmed', confidence: 'confirmed', target: g1.id }, dir).node;
+  addEdge({ from: fRfc.id, to: fdFalsePos.id, kind: 'contradicts' }, dir);
+  patchNode(fdFalsePos.id, { status: 'refuted' }, dir);
+  patchNode(fdDowngraded.id, { type: 'observation', severity: 'low', detail: 'Hardening suggestion only; no XSS primitive.' }, dir);
+  patchNode(fdBareHighConf.id, { status: 'dead' }, dir);
+
+  const convergedSnap = JSON.parse(run(ULTRA_CLI, ['check', '--cwd', dir, '--json'], dir).stdout);
+  assert.equal(convergedSnap.breadthComplete, true);
+  assert.equal(convergedSnap.commitmentComplete, true);
+  assert.equal(convergedSnap.allClear, false, 'open question qBoundary keeps allClear honestly false');
+  assert.equal(convergedSnap.summary.flagged, 0, 'refuted finding and low observation converge flagged probes back to cleared');
+  assert.equal(convergedSnap.summary.cleared, 4);
+
+  // Main-board `pinwhy lint` also recognizes `contradicts` on a `refuted` finding (zero unsupported-conclusions).
+  const lintRes = JSON.parse(run(PINWHY_CLI, ['lint', '--cwd', dir, '--json'], dir).stdout);
+  assert.equal(lintRes.issues.some((i) => i.code === 'unsupported-conclusions'), false);
+
+  // 5) Web UI model & Treemap tile title formatting for pure-probe boards:
+  //    - Treemap tiles show probe titles rather than path:1-1
+  //    - Standalone open question qBoundary stays in S2 without polluting pendingSlices (C1 = 0)
+  const web = await openWebModules();
+  t.after(() => web.close());
+  const { buildUltraModel } = await web.load('/src/workspace/ultra.ts');
+  const { formatTileTitle } = await web.load('/src/workspace/shells/ultra/treemap/layout.ts');
+  const graph = JSON.parse(run(PINWHY_CLI, ['export', '--format', 'html', '--cwd', dir], dir).status === 0
+    ? JSON.stringify({ meta: { title: 'Blackbox' }, nodes: Object.fromEntries([g1, fPass, fdFalsePos, fdDowngraded, fdBareHighConf, qBoundary, fRfc].map((n) => [n.id, n])), edges: {}, cursors: {} })
+    : '{}');
+  const model = buildUltraModel(graph, convergedSnap);
+  assert.equal(model.metrics.totalSlices, 4);
+  assert.equal(model.metrics.clearedSlices, 4);
+  assert.equal(model.metrics.pendingSlices, 0, 'unscoped open question must not inflate C1 pendingSlices');
+  for (const probeBar of model.bars.filter((b) => b.kind === 'slice')) {
+    const formatted = formatTileTitle(probeBar, model.multiSlicePaths);
+    assert.equal(formatted.title, probeBar.slice.title);
+  }
 });

@@ -104,11 +104,15 @@
           "excludeStatusFilter": true,
           "listFilters": true,
           "resourcePaths": true,
-          "ephemeralViewer": true
+          "ephemeralViewer": true,
+          "ultraLauncher": true,
+          "ultraBatch": true
         },
         "resources": {
           "cli": "<runtime>/bin/pinwhy.js",
-          "skill": "<runtime>/skills/pinwhy"
+          "ultraCli": "<runtime>/bin/pinwhy-ultra.js",
+          "skill": "<runtime>/skills/pinwhy",
+          "ultraSkill": "<runtime>/skills/pinwhy-ultra"
         },
         "exportFormats": [
           "html",
@@ -429,11 +433,15 @@
           "excludeStatusFilter": true,
           "listFilters": true,
           "resourcePaths": true,
-          "ephemeralViewer": true
+          "ephemeralViewer": true,
+          "ultraLauncher": true,
+          "ultraBatch": true
         },
         "resources": {
           "cli": "<runtime>/bin/pinwhy.js",
-          "skill": "<runtime>/skills/pinwhy"
+          "ultraCli": "<runtime>/bin/pinwhy-ultra.js",
+          "skill": "<runtime>/skills/pinwhy",
+          "ultraSkill": "<runtime>/skills/pinwhy-ultra"
         },
         "exportFormats": [
           "html",

@@ -58,9 +58,10 @@ export function ConstellationSectors({
       {sectors.map((sec) => {
         const doneRatio = sec.totalSlices > 0 ? sec.coveredSlices / sec.totalSlices : 0;
         const secSelected = selectedSector === sec.sector || hoverSec === sec.sector;
-        const hasFindings = sec.findingsCount > 0 || sec.flaggedSlices > 0;
+        const hasFindings = sec.findingsCount > 0;
+        const hasFlaggedOnly = !hasFindings && sec.flaggedSlices > 0;
         const secSpan = sec.endAngle - sec.startAngle;
-        const arcCol = hasFindings ? 'var(--u-crimson)' : 'var(--u-mint)';
+        const arcCol = hasFindings ? 'var(--u-crimson)' : hasFlaggedOnly ? 'var(--u-amber)' : 'var(--u-mint)';
         const arcFill = hasFindings ? 'var(--u-sector-hit-fill)' : 'var(--u-sector-ok-fill)';
         const sliceGap = Math.min(0.01, (secSpan * 0.22) / Math.max(1, sec.bars.length));
         const pad = Math.min(0.02, secSpan * 0.08);
@@ -73,11 +74,12 @@ export function ConstellationSectors({
               style={{ cursor: 'pointer' }}
               onMouseEnter={(e) => {
                 setHoverSec(sec.sector);
+                const linePart = sec.totalLines > 0 ? ` · ${sec.totalLines}L` : '';
                 setTip({
                   x: e.clientX,
                   y: e.clientY,
                   title: sec.sector,
-                  subtitle: `${sec.coveredSlices}/${sec.totalSlices} ${t('ultra.metric.cleared')} · ${sec.totalLines}L · ${sec.findingsCount} ${t('ultra.metric.findings')}`,
+                  subtitle: `${sec.coveredSlices}/${sec.totalSlices} ${t('ultra.metric.cleared')}${linePart} · ${sec.findingsCount} ${t('ultra.metric.findings')}`,
                   accent: arcCol,
                 });
               }}
@@ -162,7 +164,18 @@ export function ConstellationSectors({
       {labels.map(({ sector: sec, x, y, anchor }) => {
         const isSel = selectedSector === sec.sector || hoverSec === sec.sector;
         const dimmed = filterActive && !sec.matchesFilter;
-        const countNote = sec.findingsCount > 0 ? `${sec.findingsCount} 命中` : sec.shallowSlices > 0 ? `${sec.shallowSlices} 浅审` : '0 异常';
+        const countNote = sec.findingsCount > 0
+          ? `${sec.findingsCount} 命中`
+          : sec.shallowSlices > 0
+            ? `${sec.shallowSlices} 浅审`
+            : sec.flaggedSlices > 0
+              ? `${sec.flaggedSlices} 标记`
+              : '0 异常';
+        const countFill = sec.findingsCount > 0
+          ? 'var(--u-crimson)'
+          : (sec.shallowSlices > 0 || sec.flaggedSlices > 0)
+            ? 'var(--u-amber)'
+            : 'var(--u-dim)';
         const tickStart = polar(CX, CY, R_SLICE_2 + 5, sec.midAngle);
         const tickEnd = polar(CX, CY, R_LABEL - 10, sec.midAngle);
         return (
@@ -202,7 +215,7 @@ export function ConstellationSectors({
               textAnchor={anchor}
               className="ultra-mono"
               fontSize={10.5}
-              fill={sec.findingsCount > 0 ? 'var(--u-crimson)' : 'var(--u-dim)'}
+              fill={countFill}
             >
               {sec.coveredSlices}/{sec.totalSlices} · {countNote}
             </text>

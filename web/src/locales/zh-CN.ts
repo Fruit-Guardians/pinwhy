@@ -514,6 +514,7 @@ export const zhCN = {
   "ultra.inspector.backSlice": "返回切片",
   "ultra.inspector.copyLoc": "复制路径范围",
   "ultra.footer.linesStat": "已审 {done}/{total} 行 · {nodes} 黑板节点 · J/K 切选",
+  "ultra.footer.probesStat": "已核 {done}/{total} 探针 · {nodes} 黑板节点 · J/K 切选",
   "ultra.metric.slices": "切片",
   "ultra.metric.cleared": "已清",
   "ultra.metric.blind": "盲区",

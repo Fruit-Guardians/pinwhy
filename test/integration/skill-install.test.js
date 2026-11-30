@@ -354,3 +354,19 @@ test('a rendering failure restores terminal state and listeners', async () => {
   assert.ok(terminal.output.text.endsWith('\x1b[?25h'));
   assert.deepEqual(listenerCounts(terminal.input, terminal.output), before);
 });
+
+test('--ultra installs the companion pinwhy-ultra Skill package into .claude/skills/pinwhy-ultra and .agents/skills/pinwhy-ultra', async (t) => {
+  const cwd = project(t);
+  const terminal = terminals();
+  const { flags } = parseArgs(['install', '--ultra', '--all'], 'skill');
+  const result = await installSkills({ cwd, cli: CLI, flags, ...terminal });
+  assert.equal(result.scope, 'project');
+  assert.deepEqual(result.targets.map(({ agent }) => agent), ['claude', 'codex']);
+  for (const root of ['.claude', '.agents']) {
+    const skillMd = path.join(cwd, root, 'skills', 'pinwhy-ultra', 'SKILL.md');
+    const protoMd = path.join(cwd, root, 'skills', 'pinwhy-ultra', 'references', 'protocol.md');
+    assert.equal(fs.existsSync(skillMd), true, skillMd);
+    assert.equal(fs.existsSync(protoMd), true, protoMd);
+    assert.match(fs.readFileSync(skillMd, 'utf8'), /name:\s*pinwhy-ultra/);
+  }
+});
